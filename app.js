@@ -67,21 +67,37 @@ function resetItemForm() {
   photoPreview.classList.add('hidden');
 }
 
-// 5. Render Containers List
+// 5. Render Containers List (searches container names AND items inside)
 function render() {
   const query = searchInput.value.trim().toLowerCase();
   const sortMode = sortSelect.value;
 
-  let visible = containers.filter((c) =>
-    c.name.toLowerCase().includes(query)
-  );
+  let visible = containers
+    .map((c) => {
+      const items = c.items || [];
+      const nameMatches = c.name.toLowerCase().includes(query);
+      const matchingItems = query
+        ? items.filter(
+            (item) =>
+              item.name.toLowerCase().includes(query) ||
+              (item.description && item.description.toLowerCase().includes(query))
+          )
+        : [];
+
+      return {
+        container: c,
+        matches: !query || nameMatches || matchingItems.length > 0,
+        matchingItems
+      };
+    })
+    .filter((entry) => entry.matches);
 
   visible.sort((a, b) => {
     if (sortMode === 'alpha') {
-      return a.name.localeCompare(b.name);
+      return a.container.name.localeCompare(b.container.name);
     }
-    const timeA = a.createdAt || 0;
-    const timeB = b.createdAt || 0;
+    const timeA = a.container.createdAt || 0;
+    const timeB = b.container.createdAt || 0;
     return sortMode === 'newest' ? timeB - timeA : timeA - timeB;
   });
 
@@ -90,14 +106,15 @@ function render() {
   if (visible.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
-    empty.textContent = containers.length === 0
-      ? 'No containers yet. Add one above!'
-      : 'No containers match your search.';
+    empty.textContent =
+      containers.length === 0
+        ? 'No containers yet. Add one above!'
+        : 'No containers or items match your search.';
     list.appendChild(empty);
     return;
   }
 
-  visible.forEach((container) => {
+  visible.forEach(({ container, matchingItems }) => {
     const card = document.createElement('div');
     card.className = 'card card-clickable';
     card.addEventListener('click', () => openContainer(container.id));
@@ -112,7 +129,13 @@ function render() {
     const meta = document.createElement('span');
     meta.className = 'card-meta';
     const itemCount = container.items ? container.items.length : 0;
-    meta.textContent = `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`;
+    let metaText = `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`;
+
+    if (query && matchingItems.length > 0) {
+      const names = matchingItems.map((i) => i.name).join(', ');
+      metaText += ` • Match: ${names}`;
+    }
+    meta.textContent = metaText;
 
     info.appendChild(title);
     info.appendChild(meta);
@@ -121,7 +144,7 @@ function render() {
     deleteBtn.className = 'delete-btn';
     deleteBtn.textContent = 'Delete';
     deleteBtn.addEventListener('click', (e) => {
-      e.stopPropagation(); // prevent opening the container when deleting
+      e.stopPropagation();
       containers = containers.filter((c) => c.id !== container.id);
       save();
       render();
