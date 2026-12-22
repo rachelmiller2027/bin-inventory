@@ -108,48 +108,87 @@ function savePinnedOrderFromDOM() {
   save();
 }
 
-// Touch & mouse drag-to-reorder for pinned cards
+// Smooth touch & mouse drag-to-reorder for pinned cards (iOS Safari safe)
 function attachDragHandle(handle, card) {
-  handle.addEventListener('pointerdown', (e) => {
+  let dragging = false;
+  let startY = 0;
+
+  const startDrag = (clientY) => {
+    dragging = true;
+    startY = clientY;
+    card.classList.add('dragging');
+    // Temporarily lock list scrolling while dragging
+    list.style.overflowY = 'hidden';
+  };
+
+  const moveDrag = (clientY) => {
+    if (!dragging) return;
+
+    const deltaY = clientY - startY;
+    card.style.transform = `translateY(${deltaY}px)`;
+
+    const pinnedCards = Array.from(list.querySelectorAll('.card.pinned:not(.dragging)'));
+    const cardRect = card.getBoundingClientRect();
+    const cardCenter = cardRect.top + cardRect.height / 2;
+
+    for (const other of pinnedCards) {
+      const otherRect = other.getBoundingClientRect();
+      const otherCenter = otherRect.top + otherRect.height / 2;
+
+      if (cardCenter < otherCenter && other.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING) {
+        list.insertBefore(card, other);
+        startY -= otherRect.height + 10; // account for card height + 10px gap
+        card.style.transform = `translateY(${clientY - startY}px)`;
+        break;
+      } else if (cardCenter > otherCenter && card.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) {
+        list.insertBefore(card, other.nextSibling);
+        startY += otherRect.height + 10;
+        card.style.transform = `translateY(${clientY - startY}px)`;
+        break;
+      }
+    }
+  };
+
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    card.classList.remove('dragging');
+    card.style.transform = '';
+    list.style.overflowY = '';
+    savePinnedOrderFromDOM();
+  };
+
+  // Touch events (iPhone / Android)
+  handle.addEventListener('touchstart', (e) => {
     e.stopPropagation();
     e.preventDefault();
-    card.classList.add('dragging');
-    handle.setPointerCapture(e.pointerId);
+    startDrag(e.touches[0].clientY);
+  }, { passive: false });
 
-    const onMove = (moveEvent) => {
-      const pinnedCards = Array.from(list.querySelectorAll('.card.pinned:not(.dragging)'));
-      let insertBeforeEl = null;
+  handle.addEventListener('touchmove', (e) => {
+    if (!dragging) return;
+    e.preventDefault();
+    moveDrag(e.touches[0].clientY);
+  }, { passive: false });
 
-      for (const other of pinnedCards) {
-        const rect = other.getBoundingClientRect();
-        if (moveEvent.clientY < rect.top + rect.height / 2) {
-          insertBeforeEl = other;
-          break;
-        }
-      }
+  handle.addEventListener('touchend', endDrag);
+  handle.addEventListener('touchcancel', endDrag);
 
-      if (insertBeforeEl) {
-        list.insertBefore(card, insertBeforeEl);
-      } else {
-        // Place after the last pinned card (still above unpinned cards)
-        const lastPinned = pinnedCards[pinnedCards.length - 1];
-        if (lastPinned) {
-          list.insertBefore(card, lastPinned.nextSibling);
-        }
-      }
+  // Mouse events (Desktop)
+  handle.addEventListener('mousedown', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    startDrag(e.clientY);
+
+    const onMouseMove = (moveEvent) => moveDrag(moveEvent.clientY);
+    const onMouseUp = () => {
+      endDrag();
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
     };
 
-    const onUp = () => {
-      card.classList.remove('dragging');
-      handle.removeEventListener('pointermove', onMove);
-      handle.removeEventListener('pointerup', onUp);
-      handle.removeEventListener('pointercancel', onUp);
-      savePinnedOrderFromDOM();
-    };
-
-    handle.addEventListener('pointermove', onMove);
-    handle.addEventListener('pointerup', onUp);
-    handle.addEventListener('pointercancel', onUp);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
   });
 }
 
