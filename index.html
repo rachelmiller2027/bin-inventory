@@ -5,9 +5,37 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <link rel="manifest" href="manifest.json">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f5f9">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f172a">
   <title>Containers</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --secondary-bg: #e2e8f0;
+      --primary: #2563eb;
+      --danger: #ef4444;
+      --shadow: rgba(0, 0, 0, 0.08);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --border: #334155;
+        --secondary-bg: #334155;
+        --primary: #3b82f6;
+        --danger: #ef4444;
+        --shadow: rgba(0, 0, 0, 0.4);
+      }
+    }
+
     * {
       box-sizing: border-box;
     }
@@ -16,8 +44,8 @@
       max-width: 600px;
       margin: 0 auto;
       padding: 20px;
-      background: #f1f5f9;
-      color: #0f172a;
+      background: var(--bg);
+      color: var(--text);
     }
     h1 {
       margin: 0 0 16px;
@@ -35,10 +63,10 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      background: #ffffff;
+      background: var(--surface);
       padding: 14px;
       border-radius: 12px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      box-shadow: 0 1px 3px var(--shadow);
       margin-bottom: 14px;
     }
     input, select, textarea {
@@ -46,10 +74,13 @@
       padding: 10px 12px;
       font-size: 16px; /* prevents iOS Safari from auto-zooming */
       font-family: inherit;
-      border: 1px solid #cbd5e1;
+      border: 1px solid var(--border);
       border-radius: 10px;
-      background: #ffffff;
-      color: #0f172a;
+      background: var(--surface);
+      color: var(--text);
+    }
+    input::placeholder, textarea::placeholder {
+      color: var(--muted);
     }
     .row input, .row select {
       flex: 1;
@@ -62,7 +93,7 @@
       padding: 10px 16px;
       font-size: 16px;
       font-weight: 600;
-      background: #2563eb;
+      background: var(--primary);
       color: #ffffff;
       border: none;
       border-radius: 10px;
@@ -71,8 +102,8 @@
       display: inline-block;
     }
     .secondary-btn {
-      background: #e2e8f0;
-      color: #0f172a;
+      background: var(--secondary-bg);
+      color: var(--text);
     }
     .header-bar {
       display: flex;
@@ -98,14 +129,14 @@
       padding-bottom: 12px;
     }
     .card {
-      background: #ffffff;
+      background: var(--surface);
       padding: 14px 16px;
       border-radius: 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      box-shadow: 0 1px 3px var(--shadow);
     }
     .card-clickable {
       cursor: pointer;
@@ -123,7 +154,7 @@
     }
     .card-meta {
       font-size: 13px;
-      color: #64748b;
+      color: var(--muted);
     }
     .item-thumb {
       width: 56px;
@@ -131,7 +162,7 @@
       object-fit: cover;
       border-radius: 8px;
       flex-shrink: 0;
-      background: #e2e8f0;
+      background: var(--secondary-bg);
     }
     .photo-preview {
       max-width: 120px;
@@ -141,23 +172,22 @@
       margin-top: 4px;
     }
     .delete-btn {
-      background: #ef4444;
+      background: var(--danger);
       padding: 7px 12px;
       font-size: 14px;
       flex-shrink: 0;
     }
     .empty-state {
       text-align: center;
-      color: #64748b;
+      color: var(--muted);
       padding: 24px;
       font-size: 15px;
     }
-
     /* QR Modal & Print styles */
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.6);
+      background: rgba(0, 0, 0, 0.65);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -165,13 +195,13 @@
       z-index: 100;
     }
     .modal-card {
-      background: #ffffff;
+      background: var(--surface);
       padding: 24px;
       border-radius: 16px;
       max-width: 340px;
       width: 100%;
       text-align: center;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
     }
     .modal-card h2 {
       margin: 0 0 12px;
@@ -182,8 +212,8 @@
       justify-content: center;
       margin: 16px 0;
       padding: 12px;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
+      background: #ffffff; /* keep white so QR scanners can always read it */
+      border: 1px solid var(--border);
       border-radius: 12px;
     }
     .qr-btn {
@@ -205,6 +235,7 @@
         top: 20%;
         transform: translateX(-50%);
         text-align: center;
+        color: #000000;
       }
       .no-print {
         display: none !important;
@@ -275,6 +306,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

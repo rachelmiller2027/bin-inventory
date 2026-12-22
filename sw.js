@@ -1,10 +1,10 @@
-const CACHE_NAME = 'bin-inventory-v1';
+const CACHE_NAME = 'bin-inventory-v2';
 
 // Core files needed for the app to open offline
 const FILES_TO_CACHE = [
   './',
   './index.html',
-  './app.js?v=3',
+  './app.js?v=4',
   './manifest.json',
   'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'
 ];
