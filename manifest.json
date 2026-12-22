@@ -1,0 +1,6 @@
+{
+  "name": "Hello PWA",
+  "short_name": "Hello",
+  "start_url": "./",
+  "display": "standalone"
+}
