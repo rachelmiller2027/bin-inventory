@@ -8,6 +8,7 @@ let containers = JSON.parse(localStorage.getItem('containers') || '[]');
 let activeContainerId = null;
 let pendingPhotoDataUrl = null;
 let movingItemId = null; // tracks which item currently has its Move dropdown open
+let sortableInstance = null;
 
 // View elements
 const containersView = document.getElementById('containersView');
@@ -108,90 +109,6 @@ function savePinnedOrderFromDOM() {
   save();
 }
 
-// Smooth touch & mouse drag-to-reorder for pinned cards (iOS Safari safe)
-function attachDragHandle(handle, card) {
-  let dragging = false;
-  let startY = 0;
-
-  const startDrag = (clientY) => {
-    dragging = true;
-    startY = clientY;
-    card.classList.add('dragging');
-    // Temporarily lock list scrolling while dragging
-    list.style.overflowY = 'hidden';
-  };
-
-  const moveDrag = (clientY) => {
-    if (!dragging) return;
-
-    const deltaY = clientY - startY;
-    card.style.transform = `translateY(${deltaY}px)`;
-
-    const pinnedCards = Array.from(list.querySelectorAll('.card.pinned:not(.dragging)'));
-    const cardRect = card.getBoundingClientRect();
-    const cardCenter = cardRect.top + cardRect.height / 2;
-
-    for (const other of pinnedCards) {
-      const otherRect = other.getBoundingClientRect();
-      const otherCenter = otherRect.top + otherRect.height / 2;
-
-      if (cardCenter < otherCenter && other.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING) {
-        list.insertBefore(card, other);
-        startY -= otherRect.height + 10; // account for card height + 10px gap
-        card.style.transform = `translateY(${clientY - startY}px)`;
-        break;
-      } else if (cardCenter > otherCenter && card.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) {
-        list.insertBefore(card, other.nextSibling);
-        startY += otherRect.height + 10;
-        card.style.transform = `translateY(${clientY - startY}px)`;
-        break;
-      }
-    }
-  };
-
-  const endDrag = () => {
-    if (!dragging) return;
-    dragging = false;
-    card.classList.remove('dragging');
-    card.style.transform = '';
-    list.style.overflowY = '';
-    savePinnedOrderFromDOM();
-  };
-
-  // Touch events (iPhone / Android)
-  handle.addEventListener('touchstart', (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    startDrag(e.touches[0].clientY);
-  }, { passive: false });
-
-  handle.addEventListener('touchmove', (e) => {
-    if (!dragging) return;
-    e.preventDefault();
-    moveDrag(e.touches[0].clientY);
-  }, { passive: false });
-
-  handle.addEventListener('touchend', endDrag);
-  handle.addEventListener('touchcancel', endDrag);
-
-  // Mouse events (Desktop)
-  handle.addEventListener('mousedown', (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    startDrag(e.clientY);
-
-    const onMouseMove = (moveEvent) => moveDrag(moveEvent.clientY);
-    const onMouseUp = () => {
-      endDrag();
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-    };
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-  });
-}
-
 // 5. Render Containers List (pinned first, deep search, sorting)
 function render() {
   const query = searchInput.value.trim().toLowerCase();
@@ -269,7 +186,6 @@ function render() {
       handle.textContent = '≡';
       handle.title = 'Drag to reorder';
       handle.addEventListener('click', (e) => e.stopPropagation());
-      attachDragHandle(handle, card);
       topRow.appendChild(handle);
     }
 
@@ -323,6 +239,21 @@ function render() {
     card.appendChild(topRow);
     list.appendChild(card);
   });
+
+  // Initialize SortableJS for pinned cards
+  if (sortableInstance) {
+    sortableInstance.destroy();
+    sortableInstance = null;
+  }
+  if (!query && list.querySelectorAll('.card.pinned').length > 1) {
+    sortableInstance = Sortable.create(list, {
+      handle: '.drag-handle',       // only drag by the ≡ icon
+      draggable: '.card.pinned',    // only pinned cards can be dragged
+      animation: 150,               // smooth slide animation
+      ghostClass: 'dragging',
+      onEnd: () => savePinnedOrderFromDOM()
+    });
+  }
 }
 
 // 6. Render Items List (with inline Move dropdown)

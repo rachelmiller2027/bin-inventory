@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bin-inventory-v02==4';
+const CACHE_NAME = 'bin-inventory-v02==5';
 
 // Core files needed for the app to open offline
 const FILES_TO_CACHE = [

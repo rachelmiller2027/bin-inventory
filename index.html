@@ -9,6 +9,7 @@
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f172a">
   <title>Containers</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -128,6 +129,7 @@
       margin-top: 12px;
       max-height: 65vh;
       overflow-y: auto;
+      overflow-x: hidden; /* prevents horizontal scrollbar */
       padding-bottom: 12px;
     }
     .card {
@@ -139,7 +141,6 @@
       gap: 10px;
       box-shadow: 0 1px 3px var(--shadow);
       border: 1px solid transparent;
-      transition: transform 0.12s ease, box-shadow 0.12s ease;
     }
     .card-top {
       display: flex;
@@ -155,10 +156,8 @@
       border-color: var(--star);
     }
     .card.dragging {
-      opacity: 0.75;
+      opacity: 0.6;
       box-shadow: 0 8px 20px var(--shadow);
-      transition: none;
-      z-index: 10;
     }
     .drag-handle {
       font-size: 20px;
@@ -166,7 +165,7 @@
       color: var(--muted);
       padding: 6px 4px;
       cursor: grab;
-      touch-action: none; /* allows smooth dragging on iPhone without scrolling */
+      touch-action: none;
       user-select: none;
       -webkit-user-select: none;
     }
@@ -371,6 +370,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
