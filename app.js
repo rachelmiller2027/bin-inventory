@@ -29,6 +29,15 @@ const photoPreview = document.getElementById('photoPreview');
 const addItemBtn = document.getElementById('addItemBtn');
 const itemList = document.getElementById('itemList');
 
+// QR Modal elements
+const showQrBtn = document.getElementById('showQrBtn');
+const qrModal = document.getElementById('qrModal');
+const qrContainerName = document.getElementById('qrContainerName');
+const qrCodeBox = document.getElementById('qrCodeBox');
+const qrIdLabel = document.getElementById('qrIdLabel');
+const printQrBtn = document.getElementById('printQrBtn');
+const closeQrBtn = document.getElementById('closeQrBtn');
+
 // 3. Save helper
 function save() {
   localStorage.setItem('containers', JSON.stringify(containers));
@@ -296,6 +305,47 @@ itemPhotoInput.addEventListener('change', async () => {
   photoPreview.src = pendingPhotoDataUrl;
   photoPreview.classList.remove('hidden');
 });
+
+// 9. QR Code generation & deep-link handling
+function openQrModal() {
+  const container = getActiveContainer();
+  if (!container) return;
+
+  const baseUrl = window.location.origin + window.location.pathname;
+  const deepLink = `${baseUrl}?container=${encodeURIComponent(container.id)}`;
+
+  qrContainerName.textContent = container.name;
+  qrIdLabel.textContent = `ID: ${container.id}`;
+  qrCodeBox.innerHTML = '';
+
+  new QRCode(qrCodeBox, {
+    text: deepLink,
+    width: 180,
+    height: 180,
+    colorDark: '#0f172a',
+    colorLight: '#ffffff'
+  });
+
+  qrModal.classList.remove('hidden');
+}
+
+function closeQrModal() {
+  qrModal.classList.add('hidden');
+}
+
+showQrBtn.addEventListener('click', openQrModal);
+closeQrBtn.addEventListener('click', closeQrModal);
+printQrBtn.addEventListener('click', () => window.print());
+qrModal.addEventListener('click', (e) => {
+  if (e.target === qrModal) closeQrModal();
+});
+
+// Auto-open a container if launched from a scanned QR code URL
+const urlParams = new URLSearchParams(window.location.search);
+const linkedContainerId = urlParams.get('container');
+if (linkedContainerId && containers.some((c) => c.id === linkedContainerId)) {
+  openContainer(linkedContainerId);
+}
 
 // Initial render
 render();
