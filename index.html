@@ -19,6 +19,7 @@
       --secondary-bg: #e2e8f0;
       --primary: #2563eb;
       --danger: #ef4444;
+      --star: #f59e0b;
       --shadow: rgba(0, 0, 0, 0.08);
     }
 
@@ -32,6 +33,7 @@
         --secondary-bg: #334155;
         --primary: #3b82f6;
         --danger: #ef4444;
+        --star: #fbbf24;
         --shadow: rgba(0, 0, 0, 0.4);
       }
     }
@@ -133,13 +135,43 @@
       padding: 14px 16px;
       border-radius: 12px;
       display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 1px 3px var(--shadow);
+      border: 1px solid transparent;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .card-top {
+      display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      box-shadow: 0 1px 3px var(--shadow);
+      gap: 10px;
+      width: 100%;
     }
     .card-clickable {
       cursor: pointer;
+    }
+    .card.pinned {
+      border-color: var(--star);
+    }
+    .card.dragging {
+      opacity: 0.75;
+      transform: scale(1.02);
+      box-shadow: 0 8px 20px var(--shadow);
+      z-index: 10;
+    }
+    .drag-handle {
+      font-size: 20px;
+      line-height: 1;
+      color: var(--muted);
+      padding: 6px 4px;
+      cursor: grab;
+      touch-action: none; /* allows smooth dragging on iPhone without scrolling */
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .drag-handle:active {
+      cursor: grabbing;
     }
     .card-info {
       display: flex;
@@ -156,6 +188,46 @@
       font-size: 13px;
       color: var(--muted);
     }
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .icon-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 8px;
+      font-size: 20px;
+      line-height: 1;
+      border-radius: 8px;
+    }
+    .icon-btn.starred {
+      color: var(--star);
+    }
+    .small-btn {
+      padding: 7px 10px;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .delete-btn {
+      background: var(--danger);
+      padding: 7px 12px;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .move-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .move-row select {
+      flex: 1;
+      padding: 8px 10px;
+      font-size: 15px;
+    }
     .item-thumb {
       width: 56px;
       height: 56px;
@@ -170,12 +242,6 @@
       border-radius: 8px;
       object-fit: cover;
       margin-top: 4px;
-    }
-    .delete-btn {
-      background: var(--danger);
-      padding: 7px 12px;
-      font-size: 14px;
-      flex-shrink: 0;
     }
     .empty-state {
       text-align: center;
@@ -212,7 +278,7 @@
       justify-content: center;
       margin: 16px 0;
       padding: 12px;
-      background: #ffffff; /* keep white so QR scanners can always read it */
+      background: #ffffff;
       border: 1px solid var(--border);
       border-radius: 12px;
     }
@@ -255,7 +321,7 @@
     </div>
 
     <div class="row">
-      <input type="search" id="searchInput" placeholder="Search containers...">
+      <input type="search" id="searchInput" placeholder="Search containers or items...">
       <select id="sortSelect" aria-label="Sort containers">
         <option value="newest">Newest first</option>
         <option value="oldest">Oldest first</option>
@@ -279,7 +345,6 @@
       <input type="text" id="itemNameInput" placeholder="Item name (required)">
       <textarea id="itemDescInput" placeholder="Description (optional)"></textarea>
 
-      <!-- Hidden file input wired to rear camera -->
       <input type="file" id="itemPhotoInput" accept="image/*" capture="environment" class="hidden">
       <div class="row" style="margin-bottom: 0;">
         <label for="itemPhotoInput" class="photo-btn secondary-btn" style="flex: 1;">📷 Add Photo</label>

@@ -7,6 +7,7 @@ if ('serviceWorker' in navigator) {
 let containers = JSON.parse(localStorage.getItem('containers') || '[]');
 let activeContainerId = null;
 let pendingPhotoDataUrl = null;
+let movingItemId = null; // tracks which item currently has its Move dropdown open
 
 // View elements
 const containersView = document.getElementById('containersView');
@@ -38,7 +39,7 @@ const qrIdLabel = document.getElementById('qrIdLabel');
 const printQrBtn = document.getElementById('printQrBtn');
 const closeQrBtn = document.getElementById('closeQrBtn');
 
-// 3. Save helper
+// 3. Save & lookup helpers
 function save() {
   localStorage.setItem('containers', JSON.stringify(containers));
 }
@@ -50,6 +51,7 @@ function getActiveContainer() {
 // 4. Switch between Containers View and Items View
 function openContainer(id) {
   activeContainerId = id;
+  movingItemId = null;
   const container = getActiveContainer();
   if (!container) return;
 
@@ -62,9 +64,10 @@ function openContainer(id) {
 
 function closeContainer() {
   activeContainerId = null;
+  movingItemId = null;
   itemsView.classList.add('hidden');
   containersView.classList.remove('hidden');
-  render(); // update item counts on container cards
+  render();
 }
 
 function resetItemForm() {
@@ -76,7 +79,81 @@ function resetItemForm() {
   photoPreview.classList.add('hidden');
 }
 
-// 5. Render Containers List (searches container names AND items inside)
+// Toggle pin/star on a container
+function togglePin(containerId) {
+  const target = containers.find((c) => c.id === containerId);
+  if (!target) return;
+
+  target.pinned = !target.pinned;
+  if (target.pinned) {
+    const maxOrder = containers
+      .filter((c) => c.pinned && c.id !== target.id)
+      .reduce((max, c) => Math.max(max, c.pinOrder ?? -1), -1);
+    target.pinOrder = maxOrder + 1;
+  } else {
+    delete target.pinOrder;
+  }
+
+  save();
+  render();
+}
+
+// Save the current DOM order of pinned cards back to pinOrder
+function savePinnedOrderFromDOM() {
+  const pinnedCards = Array.from(list.querySelectorAll('.card.pinned'));
+  pinnedCards.forEach((cardEl, index) => {
+    const found = containers.find((c) => c.id === cardEl.dataset.id);
+    if (found) found.pinOrder = index;
+  });
+  save();
+}
+
+// Touch & mouse drag-to-reorder for pinned cards
+function attachDragHandle(handle, card) {
+  handle.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    card.classList.add('dragging');
+    handle.setPointerCapture(e.pointerId);
+
+    const onMove = (moveEvent) => {
+      const pinnedCards = Array.from(list.querySelectorAll('.card.pinned:not(.dragging)'));
+      let insertBeforeEl = null;
+
+      for (const other of pinnedCards) {
+        const rect = other.getBoundingClientRect();
+        if (moveEvent.clientY < rect.top + rect.height / 2) {
+          insertBeforeEl = other;
+          break;
+        }
+      }
+
+      if (insertBeforeEl) {
+        list.insertBefore(card, insertBeforeEl);
+      } else {
+        // Place after the last pinned card (still above unpinned cards)
+        const lastPinned = pinnedCards[pinnedCards.length - 1];
+        if (lastPinned) {
+          list.insertBefore(card, lastPinned.nextSibling);
+        }
+      }
+    };
+
+    const onUp = () => {
+      card.classList.remove('dragging');
+      handle.removeEventListener('pointermove', onMove);
+      handle.removeEventListener('pointerup', onUp);
+      handle.removeEventListener('pointercancel', onUp);
+      savePinnedOrderFromDOM();
+    };
+
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onUp);
+    handle.addEventListener('pointercancel', onUp);
+  });
+}
+
+// 5. Render Containers List (pinned first, deep search, sorting)
 function render() {
   const query = searchInput.value.trim().toLowerCase();
   const sortMode = sortSelect.value;
@@ -102,6 +179,19 @@ function render() {
     .filter((entry) => entry.matches);
 
   visible.sort((a, b) => {
+    const aPinned = Boolean(a.container.pinned);
+    const bPinned = Boolean(b.container.pinned);
+
+    // Pinned containers always stay at the top
+    if (aPinned && !bPinned) return -1;
+    if (!aPinned && bPinned) return 1;
+
+    // Sort pinned containers by custom drag order
+    if (aPinned && bPinned) {
+      return (a.container.pinOrder ?? 0) - (b.container.pinOrder ?? 0);
+    }
+
+    // Sort unpinned containers by the dropdown
     if (sortMode === 'alpha') {
       return a.container.name.localeCompare(b.container.name);
     }
@@ -126,7 +216,23 @@ function render() {
   visible.forEach(({ container, matchingItems }) => {
     const card = document.createElement('div');
     card.className = 'card card-clickable';
+    if (container.pinned) card.classList.add('pinned');
+    card.dataset.id = container.id;
     card.addEventListener('click', () => openContainer(container.id));
+
+    const topRow = document.createElement('div');
+    topRow.className = 'card-top';
+
+    // Show drag handle on pinned containers when not filtering by search
+    if (container.pinned && !query) {
+      const handle = document.createElement('span');
+      handle.className = 'drag-handle';
+      handle.textContent = '≡';
+      handle.title = 'Drag to reorder';
+      handle.addEventListener('click', (e) => e.stopPropagation());
+      attachDragHandle(handle, card);
+      topRow.appendChild(handle);
+    }
 
     const info = document.createElement('div');
     info.className = 'card-info';
@@ -139,7 +245,6 @@ function render() {
     meta.className = 'card-meta';
     const itemCount = container.items ? container.items.length : 0;
     let metaText = `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`;
-
     if (query && matchingItems.length > 0) {
       const names = matchingItems.map((i) => i.name).join(', ');
       metaText += ` • Match: ${names}`;
@@ -148,6 +253,18 @@ function render() {
 
     info.appendChild(title);
     info.appendChild(meta);
+
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+
+    const pinBtn = document.createElement('button');
+    pinBtn.className = `icon-btn${container.pinned ? ' starred' : ''}`;
+    pinBtn.textContent = container.pinned ? '★' : '☆';
+    pinBtn.setAttribute('aria-label', container.pinned ? 'Unpin container' : 'Pin container');
+    pinBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      togglePin(container.id);
+    });
 
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'delete-btn';
@@ -159,13 +276,17 @@ function render() {
       render();
     });
 
-    card.appendChild(info);
-    card.appendChild(deleteBtn);
+    actions.appendChild(pinBtn);
+    actions.appendChild(deleteBtn);
+
+    topRow.appendChild(info);
+    topRow.appendChild(actions);
+    card.appendChild(topRow);
     list.appendChild(card);
   });
 }
 
-// 6. Render Items List inside the active container
+// 6. Render Items List (with inline Move dropdown)
 function renderItems() {
   const container = getActiveContainer();
   if (!container) return;
@@ -181,16 +302,24 @@ function renderItems() {
     return;
   }
 
+  // Other containers sorted alphabetically for the Move dropdown
+  const otherContainers = containers
+    .filter((c) => c.id !== container.id)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
   container.items.forEach((item) => {
     const card = document.createElement('div');
     card.className = 'card';
+
+    const topRow = document.createElement('div');
+    topRow.className = 'card-top';
 
     if (item.photo) {
       const img = document.createElement('img');
       img.className = 'item-thumb';
       img.src = item.photo;
       img.alt = item.name;
-      card.appendChild(img);
+      topRow.appendChild(img);
     }
 
     const info = document.createElement('div');
@@ -208,17 +337,69 @@ function renderItems() {
       info.appendChild(desc);
     }
 
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+
+    if (otherContainers.length > 0) {
+      const moveBtn = document.createElement('button');
+      moveBtn.className = 'secondary-btn small-btn';
+      moveBtn.textContent = movingItemId === item.id ? 'Cancel' : 'Move';
+      moveBtn.addEventListener('click', () => {
+        movingItemId = movingItemId === item.id ? null : item.id;
+        renderItems();
+      });
+      actions.appendChild(moveBtn);
+    }
+
     const deleteBtn = document.createElement('button');
-    deleteBtn.className = 'delete-btn';
+    deleteBtn.className = 'delete-btn small-btn';
     deleteBtn.textContent = 'Remove';
     deleteBtn.addEventListener('click', () => {
       container.items = container.items.filter((i) => i.id !== item.id);
+      if (movingItemId === item.id) movingItemId = null;
       save();
       renderItems();
     });
 
-    card.appendChild(info);
-    card.appendChild(deleteBtn);
+    actions.appendChild(deleteBtn);
+
+    topRow.appendChild(info);
+    topRow.appendChild(actions);
+    card.appendChild(topRow);
+
+    // Inline Move dropdown row
+    if (movingItemId === item.id && otherContainers.length > 0) {
+      const moveRow = document.createElement('div');
+      moveRow.className = 'move-row';
+
+      const select = document.createElement('select');
+      otherContainers.forEach((dest) => {
+        const option = document.createElement('option');
+        option.value = dest.id;
+        option.textContent = dest.name;
+        select.appendChild(option);
+      });
+
+      const confirmBtn = document.createElement('button');
+      confirmBtn.className = 'small-btn';
+      confirmBtn.textContent = 'Move Here';
+      confirmBtn.addEventListener('click', () => {
+        const destContainer = containers.find((c) => c.id === select.value);
+        if (!destContainer) return;
+
+        if (!destContainer.items) destContainer.items = [];
+        destContainer.items.unshift(item);
+        container.items = container.items.filter((i) => i.id !== item.id);
+        movingItemId = null;
+        save();
+        renderItems();
+      });
+
+      moveRow.appendChild(select);
+      moveRow.appendChild(confirmBtn);
+      card.appendChild(moveRow);
+    }
+
     itemList.appendChild(card);
   });
 }
@@ -253,6 +434,7 @@ function addContainer() {
     id: Date.now().toString(36),
     name: name,
     createdAt: Date.now(),
+    pinned: false,
     items: []
   });
 
