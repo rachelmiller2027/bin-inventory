@@ -2,20 +2,116 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <link rel="manifest" href="manifest.json">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Hello PWA</title>
+  <title>Containers</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    h1 {
+      margin: 0 0 16px;
+      font-size: 26px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    input, select {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 16px; /* prevents iOS Safari from auto-zooming */
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    button {
+      padding: 10px 16px;
+      font-size: 16px;
+      font-weight: 600;
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    /* RecyclerView-style scrollable card list */
+    .card-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+      max-height: 65vh;
+      overflow-y: auto;
+      padding-bottom: 12px;
+    }
+    .card {
+      background: #ffffff;
+      padding: 14px 16px;
+      border-radius: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+    .card-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .card-title {
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .card-meta {
+      font-size: 12px;
+      color: #64748b;
+    }
+    .delete-btn {
+      background: #ef4444;
+      padding: 7px 12px;
+      font-size: 14px;
+    }
+    .empty-state {
+      text-align: center;
+      color: #64748b;
+      padding: 24px;
+      font-size: 15px;
+    }
+  </style>
 </head>
 <body>
   <h1>Containers</h1>
 
-  <div>
-    <input type="text" id="containerInput" placeholder="e.g. Holiday Decor">
+  <!-- Add new container -->
+  <div class="row">
+    <input type="text" id="containerInput" placeholder="New container (e.g. Holiday Decor)">
     <button id="addBtn">Add</button>
   </div>
 
-  <ul id="containerList"></ul>
+  <!-- Search and sort controls -->
+  <div class="row">
+    <input type="search" id="searchInput" placeholder="Search containers...">
+    <select id="sortSelect" aria-label="Sort containers">
+      <option value="newest">Newest first</option>
+      <option value="oldest">Oldest first</option>
+      <option value="alpha">A → Z</option>
+    </select>
+  </div>
+
+  <!-- Card list -->
+  <div id="containerList" class="card-list"></div>
 
   <script src="app.js"></script>
 </body>
