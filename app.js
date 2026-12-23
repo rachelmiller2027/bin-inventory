@@ -27,11 +27,13 @@ const list = document.getElementById('containerList');
 // Item view elements
 const backBtn = document.getElementById('backBtn');
 const currentContainerTitle = document.getElementById('currentContainerTitle');
-const itemNameInput = document.getElementById('itemNameInput');
+const itemFirstNameInput = document.getElementById('itemFirstNameInput');
+const itemLastNameInput = document.getElementById('itemLastNameInput');
 const itemDescInput = document.getElementById('itemDescInput');
 const itemPhotoInput = document.getElementById('itemPhotoInput');
 const photoPreview = document.getElementById('photoPreview');
 const addItemBtn = document.getElementById('addItemBtn');
+const itemSortSelect = document.getElementById('itemSortSelect');
 const itemList = document.getElementById('itemList');
 
 // QR Modal elements
@@ -50,6 +52,25 @@ function save() {
 
 function getActiveContainer() {
   return containers.find((c) => c.id === activeContainerId);
+}
+
+// Helper to handle both new (firstName/lastName) and older single-name items
+function getItemNames(item) {
+  if (item.firstName !== undefined || item.lastName !== undefined) {
+    return {
+      firstName: (item.firstName || '').trim(),
+      lastName: (item.lastName || '').trim()
+    };
+  }
+  const parts = (item.name || '').trim().split(/\s+/);
+  const firstName = parts[0] || '';
+  const lastName = parts.slice(1).join(' ');
+  return { firstName, lastName };
+}
+
+function getDisplayName(item) {
+  const { firstName, lastName } = getItemNames(item);
+  return `${firstName} ${lastName}`.trim();
 }
 
 // 4. Switch between Containers View and Items View
@@ -79,7 +100,8 @@ function closeContainer() {
 }
 
 function resetItemForm() {
-  itemNameInput.value = '';
+  itemFirstNameInput.value = '';
+  itemLastNameInput.value = '';
   itemDescInput.value = '';
   itemPhotoInput.value = '';
   pendingPhotoDataUrl = null;
@@ -128,7 +150,7 @@ function render() {
       const matchingItems = query
         ? items.filter(
             (item) =>
-              item.name.toLowerCase().includes(query) ||
+              getDisplayName(item).toLowerCase().includes(query) ||
               (item.description && item.description.toLowerCase().includes(query))
           )
         : [];
@@ -208,7 +230,7 @@ function render() {
     const itemCount = container.items ? container.items.length : 0;
     let metaText = `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`;
     if (query && matchingItems.length > 0) {
-      const names = matchingItems.map((i) => i.name).join(', ');
+      const names = matchingItems.map((i) => getDisplayName(i)).join(', ');
       metaText += ` • Match: ${names}`;
     }
     meta.textContent = metaText;
@@ -323,7 +345,7 @@ function render() {
   }
 }
 
-// 6. Render Items List (with inline Edit and Move)
+// 6. Render Items List (with sorting by First/Last Name, inline Edit, and Move)
 function renderItems() {
   const container = getActiveContainer();
   if (!container) return;
@@ -339,11 +361,30 @@ function renderItems() {
     return;
   }
 
+  const itemSortMode = itemSortSelect.value;
+  const sortedItems = [...container.items].sort((a, b) => {
+    const namesA = getItemNames(a);
+    const namesB = getItemNames(b);
+
+    if (itemSortMode === 'last') {
+      const lastCmp = namesA.lastName.localeCompare(namesB.lastName);
+      if (lastCmp !== 0) return lastCmp;
+      return namesA.firstName.localeCompare(namesB.firstName);
+    } else {
+      const firstCmp = namesA.firstName.localeCompare(namesB.firstName);
+      if (firstCmp !== 0) return firstCmp;
+      return namesA.lastName.localeCompare(namesB.lastName);
+    }
+  });
+
   const otherContainers = containers
     .filter((c) => c.id !== container.id)
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  container.items.forEach((item) => {
+  sortedItems.forEach((item) => {
+    const { firstName, lastName } = getItemNames(item);
+    const fullName = getDisplayName(item);
+
     const card = document.createElement('div');
     card.className = 'card';
 
@@ -354,7 +395,7 @@ function renderItems() {
       const img = document.createElement('img');
       img.className = 'item-thumb';
       img.src = item.photo;
-      img.alt = item.name;
+      img.alt = fullName;
       topRow.appendChild(img);
     }
 
@@ -363,7 +404,7 @@ function renderItems() {
 
     const title = document.createElement('span');
     title.className = 'card-title';
-    title.textContent = item.name;
+    title.textContent = fullName;
     info.appendChild(title);
 
     if (item.description) {
@@ -434,10 +475,24 @@ function renderItems() {
       const editSection = document.createElement('div');
       editSection.className = 'edit-section';
 
-      const nameInput = document.createElement('input');
-      nameInput.type = 'text';
-      nameInput.value = item.name;
-      nameInput.placeholder = 'Item name (required)';
+      const nameRow = document.createElement('div');
+      nameRow.className = 'row';
+      nameRow.style.marginBottom = '0';
+
+      const firstInput = document.createElement('input');
+      firstInput.type = 'text';
+      firstInput.value = firstName;
+      firstInput.placeholder = 'First Name';
+      firstInput.required = true;
+
+      const lastInput = document.createElement('input');
+      lastInput.type = 'text';
+      lastInput.value = lastName;
+      lastInput.placeholder = 'Last Name';
+      lastInput.required = true;
+
+      nameRow.appendChild(firstInput);
+      nameRow.appendChild(lastInput);
 
       const descInput = document.createElement('textarea');
       descInput.value = item.description || '';
@@ -503,12 +558,19 @@ function renderItems() {
       saveItemBtn.style.flex = '1';
       saveItemBtn.textContent = 'Save Changes';
       saveItemBtn.addEventListener('click', () => {
-        const newName = nameInput.value.trim();
-        if (!newName) {
-          nameInput.focus();
+        const newFirst = firstInput.value.trim();
+        const newLast = lastInput.value.trim();
+        if (!newFirst) {
+          firstInput.focus();
           return;
         }
-        item.name = newName;
+        if (!newLast) {
+          lastInput.focus();
+          return;
+        }
+        item.firstName = newFirst;
+        item.lastName = newLast;
+        item.name = `${newFirst} ${newLast}`;
         item.description = descInput.value.trim();
         item.photo = editingItemPhoto;
         editingItemId = null;
@@ -530,7 +592,7 @@ function renderItems() {
       saveRow.appendChild(saveItemBtn);
       saveRow.appendChild(cancelEditBtn);
 
-      editSection.appendChild(nameInput);
+      editSection.appendChild(nameRow);
       editSection.appendChild(descInput);
       editSection.appendChild(editPhotoInput);
       editSection.appendChild(photoRow);
@@ -619,16 +681,24 @@ function addItem() {
   const container = getActiveContainer();
   if (!container) return;
 
-  const name = itemNameInput.value.trim();
-  if (!name) {
-    itemNameInput.focus();
+  const firstName = itemFirstNameInput.value.trim();
+  const lastName = itemLastNameInput.value.trim();
+
+  if (!firstName) {
+    itemFirstNameInput.focus();
+    return;
+  }
+  if (!lastName) {
+    itemLastNameInput.focus();
     return;
   }
 
   if (!container.items) container.items = [];
   container.items.unshift({
     id: Date.now().toString(36),
-    name: name,
+    firstName: firstName,
+    lastName: lastName,
+    name: `${firstName} ${lastName}`,
     description: itemDescInput.value.trim(),
     photo: pendingPhotoDataUrl
   });
@@ -647,7 +717,17 @@ sortSelect.addEventListener('change', render);
 
 backBtn.addEventListener('click', closeContainer);
 addItemBtn.addEventListener('click', addItem);
-itemNameInput.addEventListener('keydown', (e) => {
+itemSortSelect.addEventListener('change', renderItems);
+itemFirstNameInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    if (!itemLastNameInput.value.trim()) {
+      itemLastNameInput.focus();
+    } else {
+      addItem();
+    }
+  }
+});
+itemLastNameInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') addItem();
 });
 

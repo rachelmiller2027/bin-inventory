@@ -149,7 +149,7 @@
       width: 100%;
     }
     #itemList .card-top {
-      align-items: flex-start; /* align photo & buttons to the top of long notes */
+      align-items: flex-start;
     }
     .card-clickable {
       cursor: pointer;
@@ -188,16 +188,14 @@
     .card-meta {
       font-size: 13px;
       color: var(--muted);
-      white-space: pre-wrap; /* preserves line breaks in descriptions */
+      white-space: pre-wrap;
     }
-    /* Keep container cards' buttons side-by-side */
     .card-actions {
       display: flex;
       align-items: center;
       gap: 6px;
       flex-shrink: 0;
     }
-    /* Stack buttons vertically inside item/person cards */
     #itemList .card-actions {
       flex-direction: column;
       align-items: stretch;
@@ -357,7 +355,10 @@
 
     <!-- Add item form -->
     <div class="stack">
-      <input type="text" id="itemNameInput" placeholder="Item name (required)">
+      <div class="row" style="margin-bottom: 0;">
+        <input type="text" id="itemFirstNameInput" placeholder="First Name" required>
+        <input type="text" id="itemLastNameInput" placeholder="Last Name" required>
+      </div>
       <textarea id="itemDescInput" placeholder="Description (optional)"></textarea>
 
       <input type="file" id="itemPhotoInput" accept="image/*" class="hidden">
@@ -366,6 +367,14 @@
         <button id="addItemBtn" style="flex: 1;">Add Item</button>
       </div>
       <img id="photoPreview" class="photo-preview hidden" alt="Selected item preview">
+    </div>
+
+    <!-- Sort items inside container -->
+    <div class="row" style="margin-bottom: 4px;">
+      <select id="itemSortSelect" aria-label="Sort items">
+        <option value="first">Sort: First Name (A → Z)</option>
+        <option value="last">Sort: Last Name (A → Z)</option>
+      </select>
     </div>
 
     <div id="itemList" class="card-list"></div>
@@ -386,6 +395,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
