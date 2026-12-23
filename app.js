@@ -66,6 +66,18 @@ function getDisplayName(item) {
   return `${firstName} ${lastName}`.trim();
 }
 
+// Rank search relevance (higher score = better match)
+function getSearchScore(primaryText, query, secondaryText = '') {
+  const primary = primaryText.toLowerCase();
+  const secondary = secondaryText.toLowerCase();
+
+  if (primary === query) return 100;
+  if (primary.startsWith(query)) return 80;
+  if (primary.includes(query)) return 60;
+  if (secondary.includes(query)) return 30;
+  return 0;
+}
+
 // 4. Switch between Containers View and Items View
 function openContainer(id) {
   activeContainerId = id;
@@ -142,64 +154,160 @@ function savePinnedOrderFromDOM() {
   save();
 }
 
-// 5. Render Containers List (pinned first, deep search, sorting, inline edit)
+// 5. Render Containers List OR Ranked Search Results (containers + items)
 function render() {
   const query = searchInput.value.trim().toLowerCase();
   const sortMode = sortSelect.value;
 
-  let visible = containers
-    .map((c) => {
+  // Destroy SortableJS before re-rendering
+  if (sortableInstance) {
+    sortableInstance.destroy();
+    sortableInstance = null;
+  }
+
+  list.innerHTML = '';
+
+  // --- SEARCH MODE: Rank both containers and individual items together ---
+  if (query) {
+    const results = [];
+
+    containers.forEach((c) => {
+      const containerScore = getSearchScore(c.name, query);
+      if (containerScore > 0) {
+        results.push({
+          type: 'container',
+          score: containerScore + 1, // slight tie-breaker for exact container names
+          label: c.name,
+          container: c
+        });
+      }
+
       const items = c.items || [];
-      const nameMatches = c.name.toLowerCase().includes(query);
-      const matchingItems = query
-        ? items.filter(
-            (item) =>
-              getDisplayName(item).toLowerCase().includes(query) ||
-              (item.description && item.description.toLowerCase().includes(query))
-          )
-        : [];
+      items.forEach((item) => {
+        const fullName = getDisplayName(item);
+        const { firstName, lastName } = getItemNames(item);
+        const itemScore = Math.max(
+          getSearchScore(fullName, query, item.description || ''),
+          getSearchScore(firstName, query),
+          getSearchScore(lastName, query)
+        );
+        if (itemScore > 0) {
+          results.push({
+            type: 'item',
+            score: itemScore,
+            label: fullName,
+            container: c,
+            item: item
+          });
+        }
+      });
+    });
 
-      return {
-        container: c,
-        matches: !query || nameMatches || matchingItems.length > 0,
-        matchingItems
-      };
-    })
-    .filter((entry) => entry.matches);
+    // Sort highest relevance first, then alphabetically
+    results.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.label.localeCompare(b.label);
+    });
 
-  visible.sort((a, b) => {
-    const aPinned = Boolean(a.container.pinned);
-    const bPinned = Boolean(b.container.pinned);
+    if (results.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'No containers or items match your search.';
+      list.appendChild(empty);
+      return;
+    }
+
+    results.forEach((result) => {
+      const card = document.createElement('div');
+      card.className = 'card card-clickable';
+      card.addEventListener('click', () => openContainer(result.container.id));
+
+      const topRow = document.createElement('div');
+      topRow.className = 'card-top';
+
+      if (result.type === 'item') {
+        const { item, container } = result;
+        if (item.photo) {
+          const img = document.createElement('img');
+          img.className = 'item-thumb';
+          img.src = item.photo;
+          img.alt = result.label;
+          topRow.appendChild(img);
+        }
+
+        const info = document.createElement('div');
+        info.className = 'card-info';
+
+        const title = document.createElement('span');
+        title.className = 'card-title';
+        title.textContent = result.label;
+
+        const meta = document.createElement('span');
+        meta.className = 'card-meta';
+        meta.textContent = item.description
+          ? `In: ${container.name}\n${item.description}`
+          : `In: ${container.name}`;
+
+        info.appendChild(title);
+        info.appendChild(meta);
+        topRow.appendChild(info);
+      } else {
+        const { container } = result;
+        if (container.pinned) card.classList.add('pinned');
+
+        const info = document.createElement('div');
+        info.className = 'card-info';
+
+        const title = document.createElement('span');
+        title.className = 'card-title';
+        title.textContent = container.name;
+
+        const meta = document.createElement('span');
+        meta.className = 'card-meta';
+        const itemCount = container.items ? container.items.length : 0;
+        meta.textContent = `Container • ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`;
+
+        info.appendChild(title);
+        info.appendChild(meta);
+        topRow.appendChild(info);
+      }
+
+      card.appendChild(topRow);
+      list.appendChild(card);
+    });
+
+    return;
+  }
+
+  // --- NORMAL MODE: Pinned containers + sort dropdown ---
+  if (containers.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = 'No containers yet. Add one above!';
+    list.appendChild(empty);
+    return;
+  }
+
+  const sorted = [...containers].sort((a, b) => {
+    const aPinned = Boolean(a.pinned);
+    const bPinned = Boolean(b.pinned);
 
     if (aPinned && !bPinned) return -1;
     if (!aPinned && bPinned) return 1;
 
     if (aPinned && bPinned) {
-      return (a.container.pinOrder ?? 0) - (b.container.pinOrder ?? 0);
+      return (a.pinOrder ?? 0) - (b.pinOrder ?? 0);
     }
 
     if (sortMode === 'alpha') {
-      return a.container.name.localeCompare(b.container.name);
+      return a.name.localeCompare(b.name);
     }
-    const timeA = a.container.createdAt || 0;
-    const timeB = b.container.createdAt || 0;
+    const timeA = a.createdAt || 0;
+    const timeB = b.createdAt || 0;
     return sortMode === 'newest' ? timeB - timeA : timeA - timeB;
   });
 
-  list.innerHTML = '';
-
-  if (visible.length === 0) {
-    const empty = document.createElement('div');
-    empty.className = 'empty-state';
-    empty.textContent =
-      containers.length === 0
-        ? 'No containers yet. Add one above!'
-        : 'No containers or items match your search.';
-    list.appendChild(empty);
-    return;
-  }
-
-  visible.forEach(({ container, matchingItems }) => {
+  sorted.forEach((container) => {
     const card = document.createElement('div');
     card.className = 'card card-clickable';
     if (container.pinned) card.classList.add('pinned');
@@ -213,7 +321,7 @@ function render() {
     const topRow = document.createElement('div');
     topRow.className = 'card-top';
 
-    if (container.pinned && !query) {
+    if (container.pinned) {
       const handle = document.createElement('span');
       handle.className = 'drag-handle';
       handle.textContent = '≡';
@@ -232,12 +340,7 @@ function render() {
     const meta = document.createElement('span');
     meta.className = 'card-meta';
     const itemCount = container.items ? container.items.length : 0;
-    let metaText = `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`;
-    if (query && matchingItems.length > 0) {
-      const names = matchingItems.map((i) => getDisplayName(i)).join(', ');
-      metaText += ` • Match: ${names}`;
-    }
-    meta.textContent = metaText;
+    meta.textContent = `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`;
 
     info.appendChild(title);
     info.appendChild(meta);
@@ -337,11 +440,7 @@ function render() {
   });
 
   // Initialize SortableJS for pinned cards
-  if (sortableInstance) {
-    sortableInstance.destroy();
-    sortableInstance = null;
-  }
-  if (typeof Sortable !== 'undefined' && !query && list.querySelectorAll('.card.pinned').length > 1) {
+  if (typeof Sortable !== 'undefined' && list.querySelectorAll('.card.pinned').length > 1) {
     sortableInstance = Sortable.create(list, {
       handle: '.drag-handle',
       draggable: '.card.pinned',
