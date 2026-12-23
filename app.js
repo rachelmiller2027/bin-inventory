@@ -79,9 +79,9 @@ function openContainer(id) {
   containersView.classList.add('hidden');
   itemsView.classList.remove('hidden');
 
-  // Always start expanded when opening a container
-  addItemForm.classList.remove('hidden');
-  toggleAddFormBtn.textContent = 'Collapse Menu';
+  // Start collapsed when opening a container
+  addItemForm.classList.add('hidden');
+  toggleAddFormBtn.textContent = 'Add Item';
 
   resetItemForm();
   renderItems();
@@ -269,6 +269,9 @@ function render() {
     deleteBtn.textContent = 'Delete';
     deleteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (!confirm(`Are you sure you want to delete "${container.name}" and all of its items?`)) {
+        return;
+      }
       containers = containers.filter((c) => c.id !== container.id);
       if (editingContainerId === container.id) editingContainerId = null;
       save();
@@ -458,6 +461,9 @@ function renderItems() {
     deleteBtn.className = 'delete-btn small-btn';
     deleteBtn.textContent = 'Remove';
     deleteBtn.addEventListener('click', () => {
+      if (!confirm(`Are you sure you want to delete ${fullName}?`)) {
+        return;
+      }
       container.items = container.items.filter((i) => i.id !== item.id);
       if (movingItemId === item.id) movingItemId = null;
       if (editingItemId === item.id) {
