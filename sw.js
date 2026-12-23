@@ -1,9 +1,9 @@
-const CACHE_NAME = 'bin-inventory-v8';
+const CACHE_NAME = 'bin-inventory-v10';
 
 const FILES_TO_CACHE = [
   './',
   './index.html',
-  './app.js?v=9',
+  './app.js?v=10',
   './manifest.json',
   'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
   'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js'

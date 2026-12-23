@@ -446,7 +446,6 @@ function renderItems() {
       const editPhotoInput = document.createElement('input');
       editPhotoInput.type = 'file';
       editPhotoInput.accept = 'image/*';
-      editPhotoInput.capture = 'environment';
       editPhotoInput.className = 'hidden';
       const photoInputId = `editPhoto_${item.id}`;
       editPhotoInput.id = photoInputId;
