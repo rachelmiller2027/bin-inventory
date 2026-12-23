@@ -7,7 +7,10 @@ if ('serviceWorker' in navigator) {
 let containers = JSON.parse(localStorage.getItem('containers') || '[]');
 let activeContainerId = null;
 let pendingPhotoDataUrl = null;
-let movingItemId = null; // tracks which item currently has its Move dropdown open
+let movingItemId = null;
+let editingContainerId = null;
+let editingItemId = null;
+let editingItemPhoto = null;
 let sortableInstance = null;
 
 // View elements
@@ -53,6 +56,8 @@ function getActiveContainer() {
 function openContainer(id) {
   activeContainerId = id;
   movingItemId = null;
+  editingItemId = null;
+  editingItemPhoto = null;
   const container = getActiveContainer();
   if (!container) return;
 
@@ -66,6 +71,8 @@ function openContainer(id) {
 function closeContainer() {
   activeContainerId = null;
   movingItemId = null;
+  editingItemId = null;
+  editingItemPhoto = null;
   itemsView.classList.add('hidden');
   containersView.classList.remove('hidden');
   render();
@@ -109,7 +116,7 @@ function savePinnedOrderFromDOM() {
   save();
 }
 
-// 5. Render Containers List (pinned first, deep search, sorting)
+// 5. Render Containers List (pinned first, deep search, sorting, inline edit)
 function render() {
   const query = searchInput.value.trim().toLowerCase();
   const sortMode = sortSelect.value;
@@ -138,16 +145,13 @@ function render() {
     const aPinned = Boolean(a.container.pinned);
     const bPinned = Boolean(b.container.pinned);
 
-    // Pinned containers always stay at the top
     if (aPinned && !bPinned) return -1;
     if (!aPinned && bPinned) return 1;
 
-    // Sort pinned containers by custom drag order
     if (aPinned && bPinned) {
       return (a.container.pinOrder ?? 0) - (b.container.pinOrder ?? 0);
     }
 
-    // Sort unpinned containers by the dropdown
     if (sortMode === 'alpha') {
       return a.container.name.localeCompare(b.container.name);
     }
@@ -174,12 +178,16 @@ function render() {
     card.className = 'card card-clickable';
     if (container.pinned) card.classList.add('pinned');
     card.dataset.id = container.id;
-    card.addEventListener('click', () => openContainer(container.id));
+
+    // Only open container on tap if not currently editing this card
+    card.addEventListener('click', () => {
+      if (editingContainerId === container.id) return;
+      openContainer(container.id);
+    });
 
     const topRow = document.createElement('div');
     topRow.className = 'card-top';
 
-    // Show drag handle on pinned containers when not filtering by search
     if (container.pinned && !query) {
       const handle = document.createElement('span');
       handle.className = 'drag-handle';
@@ -221,22 +229,82 @@ function render() {
       togglePin(container.id);
     });
 
+    const editBtn = document.createElement('button');
+    editBtn.className = 'icon-btn';
+    editBtn.textContent = '✏️';
+    editBtn.setAttribute('aria-label', 'Edit container name');
+    editBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      editingContainerId = editingContainerId === container.id ? null : container.id;
+      render();
+    });
+
     const deleteBtn = document.createElement('button');
-    deleteBtn.className = 'delete-btn';
+    deleteBtn.className = 'delete-btn small-btn';
     deleteBtn.textContent = 'Delete';
     deleteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       containers = containers.filter((c) => c.id !== container.id);
+      if (editingContainerId === container.id) editingContainerId = null;
       save();
       render();
     });
 
     actions.appendChild(pinBtn);
+    actions.appendChild(editBtn);
     actions.appendChild(deleteBtn);
 
     topRow.appendChild(info);
     topRow.appendChild(actions);
     card.appendChild(topRow);
+
+    // Inline Edit container name row
+    if (editingContainerId === container.id) {
+      const editSection = document.createElement('div');
+      editSection.className = 'edit-section';
+      editSection.addEventListener('click', (e) => e.stopPropagation());
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.value = container.name;
+      nameInput.placeholder = 'Container title';
+
+      const editActions = document.createElement('div');
+      editActions.className = 'edit-actions';
+
+      const saveBtn = document.createElement('button');
+      saveBtn.className = 'small-btn';
+      saveBtn.textContent = 'Save';
+      saveBtn.style.flex = '1';
+      const commitRename = () => {
+        const newName = nameInput.value.trim();
+        if (!newName) return;
+        container.name = newName;
+        editingContainerId = null;
+        save();
+        render();
+      };
+      saveBtn.addEventListener('click', commitRename);
+      nameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') commitRename();
+      });
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.className = 'secondary-btn small-btn';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.style.flex = '1';
+      cancelBtn.addEventListener('click', () => {
+        editingContainerId = null;
+        render();
+      });
+
+      editActions.appendChild(saveBtn);
+      editActions.appendChild(cancelBtn);
+      editSection.appendChild(nameInput);
+      editSection.appendChild(editActions);
+      card.appendChild(editSection);
+    }
+
     list.appendChild(card);
   });
 
@@ -247,16 +315,16 @@ function render() {
   }
   if (!query && list.querySelectorAll('.card.pinned').length > 1) {
     sortableInstance = Sortable.create(list, {
-      handle: '.drag-handle',       // only drag by the ≡ icon
-      draggable: '.card.pinned',    // only pinned cards can be dragged
-      animation: 150,               // smooth slide animation
+      handle: '.drag-handle',
+      draggable: '.card.pinned',
+      animation: 150,
       ghostClass: 'dragging',
       onEnd: () => savePinnedOrderFromDOM()
     });
   }
 }
 
-// 6. Render Items List (with inline Move dropdown)
+// 6. Render Items List (with inline Edit and Move)
 function renderItems() {
   const container = getActiveContainer();
   if (!container) return;
@@ -272,7 +340,6 @@ function renderItems() {
     return;
   }
 
-  // Other containers sorted alphabetically for the Move dropdown
   const otherContainers = containers
     .filter((c) => c.id !== container.id)
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -310,12 +377,34 @@ function renderItems() {
     const actions = document.createElement('div');
     actions.className = 'card-actions';
 
+    const editBtn = document.createElement('button');
+    editBtn.className = 'secondary-btn small-btn';
+    editBtn.textContent = editingItemId === item.id ? 'Cancel' : 'Edit';
+    editBtn.addEventListener('click', () => {
+      if (editingItemId === item.id) {
+        editingItemId = null;
+        editingItemPhoto = null;
+      } else {
+        editingItemId = item.id;
+        editingItemPhoto = item.photo || null;
+        movingItemId = null;
+      }
+      renderItems();
+    });
+    actions.appendChild(editBtn);
+
     if (otherContainers.length > 0) {
       const moveBtn = document.createElement('button');
       moveBtn.className = 'secondary-btn small-btn';
       moveBtn.textContent = movingItemId === item.id ? 'Cancel' : 'Move';
       moveBtn.addEventListener('click', () => {
-        movingItemId = movingItemId === item.id ? null : item.id;
+        if (movingItemId === item.id) {
+          movingItemId = null;
+        } else {
+          movingItemId = item.id;
+          editingItemId = null;
+          editingItemPhoto = null;
+        }
         renderItems();
       });
       actions.appendChild(moveBtn);
@@ -327,6 +416,10 @@ function renderItems() {
     deleteBtn.addEventListener('click', () => {
       container.items = container.items.filter((i) => i.id !== item.id);
       if (movingItemId === item.id) movingItemId = null;
+      if (editingItemId === item.id) {
+        editingItemId = null;
+        editingItemPhoto = null;
+      }
       save();
       renderItems();
     });
@@ -336,6 +429,117 @@ function renderItems() {
     topRow.appendChild(info);
     topRow.appendChild(actions);
     card.appendChild(topRow);
+
+    // Inline Edit Item section
+    if (editingItemId === item.id) {
+      const editSection = document.createElement('div');
+      editSection.className = 'edit-section';
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.value = item.name;
+      nameInput.placeholder = 'Item name (required)';
+
+      const descInput = document.createElement('textarea');
+      descInput.value = item.description || '';
+      descInput.placeholder = 'Description (optional)';
+
+      const editPhotoInput = document.createElement('input');
+      editPhotoInput.type = 'file';
+      editPhotoInput.accept = 'image/*';
+      editPhotoInput.capture = 'environment';
+      editPhotoInput.className = 'hidden';
+      const photoInputId = `editPhoto_${item.id}`;
+      editPhotoInput.id = photoInputId;
+
+      const preview = document.createElement('img');
+      preview.className = 'photo-preview';
+      preview.alt = 'Item photo preview';
+      if (editingItemPhoto) {
+        preview.src = editingItemPhoto;
+      } else {
+        preview.classList.add('hidden');
+      }
+
+      const photoRow = document.createElement('div');
+      photoRow.className = 'edit-actions';
+
+      const photoLabel = document.createElement('label');
+      photoLabel.htmlFor = photoInputId;
+      photoLabel.className = 'photo-btn secondary-btn small-btn';
+      photoLabel.style.flex = '1';
+      photoLabel.textContent = editingItemPhoto ? '📷 Replace Photo' : '📷 Add Photo';
+
+      const removePhotoBtn = document.createElement('button');
+      removePhotoBtn.type = 'button';
+      removePhotoBtn.className = 'secondary-btn small-btn';
+      removePhotoBtn.textContent = 'Remove Photo';
+      if (!editingItemPhoto) removePhotoBtn.classList.add('hidden');
+
+      removePhotoBtn.addEventListener('click', () => {
+        editingItemPhoto = null;
+        preview.src = '';
+        preview.classList.add('hidden');
+        photoLabel.textContent = '📷 Add Photo';
+        removePhotoBtn.classList.add('hidden');
+      });
+
+      editPhotoInput.addEventListener('change', async () => {
+        const file = editPhotoInput.files[0];
+        if (!file) return;
+        editingItemPhoto = await compressImage(file);
+        preview.src = editingItemPhoto;
+        preview.classList.remove('hidden');
+        photoLabel.textContent = '📷 Replace Photo';
+        removePhotoBtn.classList.remove('hidden');
+      });
+
+      photoRow.appendChild(photoLabel);
+      photoRow.appendChild(removePhotoBtn);
+
+      const saveRow = document.createElement('div');
+      saveRow.className = 'edit-actions';
+
+      const saveItemBtn = document.createElement('button');
+      saveItemBtn.className = 'small-btn';
+      saveItemBtn.style.flex = '1';
+      saveItemBtn.textContent = 'Save Changes';
+      saveItemBtn.addEventListener('click', () => {
+        const newName = nameInput.value.trim();
+        if (!newName) {
+          nameInput.focus();
+          return;
+        }
+        item.name = newName;
+        item.description = descInput.value.trim();
+        item.photo = editingItemPhoto;
+        editingItemId = null;
+        editingItemPhoto = null;
+        save();
+        renderItems();
+      });
+
+      const cancelEditBtn = document.createElement('button');
+      cancelEditBtn.className = 'secondary-btn small-btn';
+      cancelEditBtn.style.flex = '1';
+      cancelEditBtn.textContent = 'Cancel';
+      cancelEditBtn.addEventListener('click', () => {
+        editingItemId = null;
+        editingItemPhoto = null;
+        renderItems();
+      });
+
+      saveRow.appendChild(saveItemBtn);
+      saveRow.appendChild(cancelEditBtn);
+
+      editSection.appendChild(nameInput);
+      editSection.appendChild(descInput);
+      editSection.appendChild(editPhotoInput);
+      editSection.appendChild(photoRow);
+      editSection.appendChild(preview);
+      editSection.appendChild(saveRow);
+      card.appendChild(editSection);
+    }
 
     // Inline Move dropdown row
     if (movingItemId === item.id && otherContainers.length > 0) {

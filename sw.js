@@ -1,12 +1,12 @@
-const CACHE_NAME = 'bin-inventory-v02==5';
+const CACHE_NAME = 'bin-inventory-v6';
 
-// Core files needed for the app to open offline
 const FILES_TO_CACHE = [
   './',
   './index.html',
-  './app.js?v=4',
+  './app.js?v=7',
   './manifest.json',
-  'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'
+  'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
+  'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js'
 ];
 
 // 1. Install: download and cache all core files
