@@ -27,6 +27,8 @@ const list = document.getElementById('containerList');
 // Item view elements
 const backBtn = document.getElementById('backBtn');
 const currentContainerTitle = document.getElementById('currentContainerTitle');
+const toggleAddFormBtn = document.getElementById('toggleAddFormBtn');
+const addItemForm = document.getElementById('addItemForm');
 const itemFirstNameInput = document.getElementById('itemFirstNameInput');
 const itemLastNameInput = document.getElementById('itemLastNameInput');
 const itemDescInput = document.getElementById('itemDescInput');
@@ -35,15 +37,6 @@ const photoPreview = document.getElementById('photoPreview');
 const addItemBtn = document.getElementById('addItemBtn');
 const itemSortSelect = document.getElementById('itemSortSelect');
 const itemList = document.getElementById('itemList');
-
-// QR Modal elements
-const showQrBtn = document.getElementById('showQrBtn');
-const qrModal = document.getElementById('qrModal');
-const qrContainerName = document.getElementById('qrContainerName');
-const qrCodeBox = document.getElementById('qrCodeBox');
-const qrIdLabel = document.getElementById('qrIdLabel');
-const printQrBtn = document.getElementById('printQrBtn');
-const closeQrBtn = document.getElementById('closeQrBtn');
 
 // 3. Save & lookup helpers
 function save() {
@@ -85,6 +78,11 @@ function openContainer(id) {
   currentContainerTitle.textContent = container.name;
   containersView.classList.add('hidden');
   itemsView.classList.remove('hidden');
+
+  // Always start expanded when opening a container
+  addItemForm.classList.remove('hidden');
+  toggleAddFormBtn.textContent = 'Collapse Menu';
+
   resetItemForm();
   renderItems();
 }
@@ -108,6 +106,12 @@ function resetItemForm() {
   photoPreview.src = '';
   photoPreview.classList.add('hidden');
 }
+
+// Toggle collapse/expand of the Add Item form
+toggleAddFormBtn.addEventListener('click', () => {
+  const isHidden = addItemForm.classList.toggle('hidden');
+  toggleAddFormBtn.textContent = isHidden ? 'Add Item' : 'Collapse Menu';
+});
 
 // Toggle pin/star on a container
 function togglePin(containerId) {
@@ -739,47 +743,6 @@ itemPhotoInput.addEventListener('change', async () => {
   photoPreview.src = pendingPhotoDataUrl;
   photoPreview.classList.remove('hidden');
 });
-
-// 9. QR Code generation & deep-link handling
-function openQrModal() {
-  const container = getActiveContainer();
-  if (!container) return;
-
-  const baseUrl = window.location.origin + window.location.pathname;
-  const deepLink = `${baseUrl}?container=${encodeURIComponent(container.id)}`;
-
-  qrContainerName.textContent = container.name;
-  qrIdLabel.textContent = `ID: ${container.id}`;
-  qrCodeBox.innerHTML = '';
-
-  new QRCode(qrCodeBox, {
-    text: deepLink,
-    width: 180,
-    height: 180,
-    colorDark: '#0f172a',
-    colorLight: '#ffffff'
-  });
-
-  qrModal.classList.remove('hidden');
-}
-
-function closeQrModal() {
-  qrModal.classList.add('hidden');
-}
-
-showQrBtn.addEventListener('click', openQrModal);
-closeQrBtn.addEventListener('click', closeQrModal);
-printQrBtn.addEventListener('click', () => window.print());
-qrModal.addEventListener('click', (e) => {
-  if (e.target === qrModal) closeQrModal();
-});
-
-// Auto-open a container if launched from a scanned QR code URL
-const urlParams = new URLSearchParams(window.location.search);
-const linkedContainerId = urlParams.get('container');
-if (linkedContainerId && containers.some((c) => c.id === linkedContainerId)) {
-  openContainer(linkedContainerId);
-}
 
 // Initial render
 render();

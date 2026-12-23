@@ -8,7 +8,6 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f5f9">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f172a">
   <title>Containers</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
   <style>
     :root {
@@ -120,6 +119,12 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    .toggle-menu-btn {
+      padding: 8px 12px;
+      font-size: 14px;
+      margin-left: auto;
+      flex-shrink: 0;
     }
     .card-list {
       display: flex;
@@ -265,63 +270,6 @@
       padding: 24px;
       font-size: 15px;
     }
-    .modal-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.65);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      z-index: 100;
-    }
-    .modal-card {
-      background: var(--surface);
-      padding: 24px;
-      border-radius: 16px;
-      max-width: 340px;
-      width: 100%;
-      text-align: center;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
-    }
-    .modal-card h2 {
-      margin: 0 0 12px;
-      font-size: 20px;
-    }
-    #qrCodeBox {
-      display: flex;
-      justify-content: center;
-      margin: 16px 0;
-      padding: 12px;
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-    }
-    .qr-btn {
-      padding: 8px 12px;
-      font-size: 14px;
-      margin-left: auto;
-      flex-shrink: 0;
-    }
-    @media print {
-      body * {
-        visibility: hidden;
-      }
-      #qrPrintArea, #qrPrintArea * {
-        visibility: visible;
-      }
-      #qrPrintArea {
-        position: fixed;
-        left: 50%;
-        top: 20%;
-        transform: translateX(-50%);
-        text-align: center;
-        color: #000000;
-      }
-      .no-print {
-        display: none !important;
-      }
-    }
   </style>
 </head>
 <body>
@@ -350,11 +298,11 @@
     <div class="header-bar">
       <button id="backBtn" class="secondary-btn">← Back</button>
       <h1 id="currentContainerTitle">Container</h1>
-      <button id="showQrBtn" class="secondary-btn qr-btn">QR Code</button>
+      <button id="toggleAddFormBtn" class="secondary-btn toggle-menu-btn">Collapse Menu</button>
     </div>
 
     <!-- Add item form -->
-    <div class="stack">
+    <div id="addItemForm" class="stack">
       <div class="row" style="margin-bottom: 0;">
         <input type="text" id="itemFirstNameInput" placeholder="First Name" required>
         <input type="text" id="itemLastNameInput" placeholder="Last Name" required>
@@ -380,21 +328,6 @@
     <div id="itemList" class="card-list"></div>
   </div>
 
-  <!-- QR Code Modal -->
-  <div id="qrModal" class="modal-overlay hidden">
-    <div class="modal-card">
-      <div id="qrPrintArea">
-        <h2 id="qrContainerName">Container</h2>
-        <div id="qrCodeBox"></div>
-        <div id="qrIdLabel" class="card-meta"></div>
-      </div>
-      <div class="row no-print" style="margin-top: 16px; margin-bottom: 0;">
-        <button id="printQrBtn" style="flex: 1;">Print</button>
-        <button id="closeQrBtn" class="secondary-btn" style="flex: 1;">Close</button>
-      </div>
-    </div>
-  </div>
-
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>
